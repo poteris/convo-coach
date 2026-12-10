@@ -2,6 +2,7 @@ import { generateNewPersona as newPersona } from "@/lib/server/services/persona/
 import { NextRequest, NextResponse } from "next/server";
 import { getTenantFromRequest } from "@/lib/tenant";
 import { z } from "zod";
+import { supabaseService as supabase } from "../../service-init";
 
 const personaSchema = z.object({
   id: z.string(),
@@ -22,7 +23,29 @@ const personaSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const organizationId = getTenantFromRequest(request);
-    const persona = await newPersona(request.headers);
+
+    // Organisation set-up (union name, values) shapes the persona where it has been recorded.
+    const { data: org, error: orgError } = await supabase
+      .from("organisations")
+      .select("setup")
+      .eq("id", organizationId)
+      .maybeSingle();
+
+    if (orgError) {
+      console.error("Error loading organisation set-up for persona:", orgError);
+    }
+
+    const requestedDifficulty = request.nextUrl.searchParams.get("difficulty");
+    const difficulty =
+      requestedDifficulty === "tough" || requestedDifficulty === "confident"
+        ? requestedDifficulty
+        : undefined;
+
+    const persona = await newPersona(request.headers, {
+      orgName: org?.setup?.orgName,
+      unionValues: org?.setup?.unionValues,
+      difficulty,
+    });
     
     // Add organisation_id to the generated persona
     const personaWithOrg = { ...persona, organisation_id: organizationId };

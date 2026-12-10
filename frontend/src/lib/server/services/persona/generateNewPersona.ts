@@ -33,8 +33,17 @@ function generateRandomPersonaProperties() {
   };
 }
 
-export const generateNewPersona = async (headers: Headers = new Headers()) => {
-  let toolCall = await generatePersona(headers);
+export interface PersonaOrganisationContext {
+  orgName?: string;
+  unionValues?: string;
+  difficulty?: 'confident' | 'tough';
+}
+
+export const generateNewPersona = async (
+  headers: Headers = new Headers(),
+  context: PersonaOrganisationContext = {}
+) => {
+  let toolCall = await generatePersona(headers, context);
 
   if (!toolCall || toolCall.function.name !== "generate_persona") {
     throw new Error("Function call missing or incorrect.");
@@ -43,7 +52,7 @@ export const generateNewPersona = async (headers: Headers = new Headers()) => {
   // Check for template variables in the raw arguments before parsing
   if (toolCall.function.arguments.includes('{{')) {
     console.log("Template variables found, retrying persona generation");
-    toolCall = await retryPersonaGeneration();
+    toolCall = await retryPersonaGeneration(context);
     if (!toolCall || toolCall.function.name !== "generate_persona") {
       throw new Error("Function call missing or incorrect.");
     }
@@ -54,11 +63,11 @@ export const generateNewPersona = async (headers: Headers = new Headers()) => {
   return generatedPersona;
 }
   
-const retryPersonaGeneration = async () => {
+const retryPersonaGeneration = async (context: PersonaOrganisationContext = {}) => {
   // If template variables found, retry generation
   console.log("Template variables found, retrying persona generation");
 
-  const retryToolCall = await generatePersona();
+  const retryToolCall = await generatePersona(new Headers(), context);
 
   if (!retryToolCall || retryToolCall.function.name !== "generate_persona") {
     throw new Error("Function call missing or incorrect in retry attempt.");
@@ -70,7 +79,28 @@ const retryPersonaGeneration = async () => {
   return retryToolCall;
 }
 
-const generatePersona = async (headers: Headers = new Headers()) => {
+// Builds the organisation-specific instructions appended to the generic prompt.
+// Only the union's name, its stated values and the chosen difficulty are added.
+function buildOrganisationContext(context: PersonaOrganisationContext): string {
+  const lines: string[] = [];
+  if (context.orgName) {
+    lines.push(`The person is a member, former member or non-member of ${context.orgName}. Refer to the union by this name only.`);
+  }
+  if (context.unionValues?.trim()) {
+    lines.push(`The union's stated values, which the persona may have views on:\n${context.unionValues.trim()}`);
+  }
+  if (context.difficulty === 'tough') {
+    lines.push('Difficulty: tough. The persona pushes back, is sceptical of the rep, and does not warm up quickly.');
+  } else if (context.difficulty === 'confident') {
+    lines.push('Difficulty: confident. The persona is open to conversation and warms up once the rep listens.');
+  }
+  return lines.length ? `\n\nOrganisation context:\n${lines.join('\n')}` : '';
+}
+
+const generatePersona = async (
+  headers: Headers = new Headers(),
+  context: PersonaOrganisationContext = {}
+) => {
     // Generate random properties
     const randomProperties = generateRandomPersonaProperties();
       
@@ -79,6 +109,7 @@ const generatePersona = async (headers: Headers = new Headers()) => {
     prompt = prompt.replace('{{age}}', randomProperties.age.toString());
     prompt = prompt.replace('{{segment}}', randomProperties.segment);
     prompt = prompt.replace('{{gender}}', randomProperties.gender);
+    prompt += buildOrganisationContext(context);
       
     const messages = [{ role: "user" as const, content: prompt }];
     const llm = process.env.LLM_MODEL ?? "gpt-4o";
