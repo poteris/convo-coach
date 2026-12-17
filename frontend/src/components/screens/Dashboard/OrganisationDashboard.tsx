@@ -8,6 +8,7 @@ import { isDummySignedIn, dummyLogout } from '@/lib/dummyAuth';
 import { useTenant } from '@/context/TenantContext';
 import { TrainingScenario } from '@/types/scenarios';
 import { Button } from '@/components/ui/button';
+import OneToOnePermissions from './OneToOnePermissions';
 
 interface OrganisationSetup {
   orgName?: string;
@@ -184,6 +185,8 @@ export const OrganisationDashboard: React.FC = () => {
             </tbody>
           </table>
         </section>
+
+        <OneToOnePermissions />
 
         <section className="border border-[#c9c9c9] rounded-xl p-6 bg-white flex flex-col gap-4">
           <h2 className="font-light text-[#2d327d] text-2xl">Instance details</h2>

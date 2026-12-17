@@ -93,6 +93,15 @@ export const tools: OpenAI.ChatCompletionTool[]= [
             description: "Political affiliation of the person.",
           },
           workplace: { type: "string", description: "Place of work." },
+          location: {
+            type: "string",
+            description: "Where the person works (town or city).",
+          },
+          issue: {
+            type: "string",
+            description:
+              "The single workplace issue this conversation focuses on, raised by the person in their own words.",
+          },
           job: { type: "string", description: "Specific job title and role." },
           busyness_level: {
             type: "string",
@@ -122,6 +131,8 @@ export const tools: OpenAI.ChatCompletionTool[]= [
           "family_status",
           "uk_party_affiliation",
           "workplace",
+          "location",
+          "issue",
           "job",
           "busyness_level",
           "major_issues_in_workplace",

@@ -13,6 +13,8 @@ const personaSchema = z.object({
   family_status: z.string(),
   uk_party_affiliation: z.string(),
   workplace: z.string(),
+  location: z.string(),
+  issue: z.string(),
   job: z.string(),
   busyness_level: z.string(),
   major_issues_in_workplace: z.string(),
@@ -41,10 +43,19 @@ export async function GET(request: NextRequest) {
         ? requestedDifficulty
         : undefined;
 
+    const requestedIssue = request.nextUrl.searchParams.get("issue")?.trim().slice(0, 200) || undefined;
+    const requestedSeverity = request.nextUrl.searchParams.get("severity");
+    const severity =
+      requestedSeverity === "Early worry" || requestedSeverity === "Repeated problem" || requestedSeverity === "Formal"
+        ? requestedSeverity
+        : undefined;
+
     const persona = await newPersona(request.headers, {
       orgName: org?.setup?.orgName,
       unionValues: org?.setup?.unionValues,
       difficulty,
+      issue: requestedIssue,
+      severity,
     });
     
     // Add organisation_id to the generated persona

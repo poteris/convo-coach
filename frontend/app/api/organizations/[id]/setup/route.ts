@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTenantFromRequest } from '@/lib/tenant';
 import { supabaseService as supabase } from '../../../service-init';
 
-const EDITABLE_FIELDS = ['orgName', 'contactName', 'contactEmail', 'unionValues'] as const;
+const EDITABLE_FIELDS = ['orgName', 'contactName', 'contactEmail', 'unionValues', 'alertScope', 'feedbackGuidance'] as const;
+const ALERT_SCOPES = ['legislation', 'both'] as const;
 type EditableField = (typeof EDITABLE_FIELDS)[number];
 const MAX_LENGTH = 4000;
 
@@ -58,6 +59,9 @@ export async function PUT(
 
     for (const field of EDITABLE_FIELDS) {
       if (body[field] === undefined) continue;
+      if (field === 'alertScope' && !(ALERT_SCOPES as readonly unknown[]).includes(body[field])) {
+        return NextResponse.json({ error: 'Invalid value for alertScope' }, { status: 400 });
+      }
       if (typeof body[field] !== 'string' || (body[field] as string).length > MAX_LENGTH) {
         return NextResponse.json({ error: `Invalid value for ${field}` }, { status: 400 });
       }

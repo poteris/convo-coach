@@ -12,6 +12,9 @@ import ScenarioDescription from "./ScenarioDescription";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonBlock } from "./SkeletonBlock";
 import ScenarioSetupLayout from "./Layout";
+import OneToOneChoicesPanel, { OneToOneChoices } from "./OneToOneChoices";
+
+export const ONE_TO_ONE_SCENARIO_ID = "one-to-one-conversation";
 
 interface ScenarioSetupComponentProps {
     readonly scenarioId: string;
@@ -59,9 +62,21 @@ async function getSelectedScenario(scenarioId: string) {
     }
 }
 
-async function generatePersona() {
+interface PersonaOptions {
+    topic?: string;
+    severity?: string;
+    mood?: "confident" | "tough";
+}
+
+async function generatePersona(options: PersonaOptions = {}) {
     try {
-        const response = await axios.get<Persona>("/api/persona/generate-new-persona");
+        const params = new URLSearchParams();
+        if (options.topic) params.set("issue", options.topic);
+        if (options.severity) params.set("severity", options.severity);
+        if (options.mood) params.set("difficulty", options.mood);
+        const query = params.toString();
+        const url = query ? `/api/persona/generate-new-persona?${query}` : "/api/persona/generate-new-persona";
+        const response = await axios.get<Persona>(url);
         return response.data;
     } catch (error) {
         console.error("Error generating persona:", error);
@@ -76,23 +91,32 @@ export default function ScenarioSetup({ scenarioId }: ScenarioSetupComponentProp
     const [selectedScenario, setSelectedScenario] = useState<TrainingScenario | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isRegeneratingPersona, setIsRegeneratingPersona] = useState(false);
+    const isOneToOne = scenarioId === ONE_TO_ONE_SCENARIO_ID;
+    const [choices, setChoices] = useState<OneToOneChoices>({
+        topic: "",
+        severity: "Early worry",
+        mood: "confident",
+        experience: "New",
+    });
 
     useEffect(() => {
         async function fetchData() {
             setIsLoading(true);
             try {
-                const [scenarioData, personaData] = await Promise.all([
-                    getSelectedScenario(scenarioId),
-                    generatePersona()
-                ]);
-
+                // The one-to-one member is generated once the rep has chosen a conversation.
+                const scenarioData = await getSelectedScenario(scenarioId);
                 if (scenarioData) {
                     setScenario(scenarioData);
                     setSelectedScenario(scenarioData);
                 }
 
-                if (personaData) {
-                    setPersona(personaData);
+                if (!isOneToOne) {
+                    const personaData = await generatePersona();
+                    if (personaData) {
+                        setPersona(personaData);
+                    }
+                } else {
+                    setPersona(null);
                 }
             } catch (error) {
                 console.error("Error fetching initial data:", error);
@@ -101,9 +125,38 @@ export default function ScenarioSetup({ scenarioId }: ScenarioSetupComponentProp
             }
         }
         fetchData();
-    }, [scenarioId, setScenario, setPersona]);
+    }, [scenarioId, isOneToOne, setScenario, setPersona]);
+
+    const regeneratePersonaWith = async (next: OneToOneChoices) => {
+        setIsRegeneratingPersona(true);
+        try {
+            const newPersona = await generatePersona({ topic: next.topic, severity: next.severity, mood: next.mood });
+            if (newPersona) {
+                setPersona(newPersona);
+            }
+        } catch (error) {
+            console.error("Error regenerating persona:", error);
+        } finally {
+            setIsRegeneratingPersona(false);
+        }
+    };
+
+    const handleChoicesChange = (next: OneToOneChoices) => {
+        const topicChanged = next.topic !== choices.topic;
+        const severityChanged = next.severity !== choices.severity;
+        const moodChanged = next.mood !== choices.mood;
+        setChoices(next);
+        // Experience only changes the coaching, so it does not regenerate the member.
+        if (next.topic && (topicChanged || severityChanged || moodChanged)) {
+            regeneratePersonaWith(next);
+        }
+    };
 
     const handleRegeneratePersona = async () => {
+        if (isOneToOne) {
+            await regeneratePersonaWith(choices);
+            return;
+        }
         setIsRegeneratingPersona(true);
         try {
             const newPersona = await generatePersona();
@@ -119,6 +172,19 @@ export default function ScenarioSetup({ scenarioId }: ScenarioSetupComponentProp
 
     function handleStartChat() {
         if (!selectedScenario || !persona) return;
+        if (isOneToOne) {
+            if (!choices.topic) return;
+            const params = new URLSearchParams({
+                scenarioId: selectedScenario.id,
+                personaId: persona.id,
+                topic: choices.topic,
+                severity: choices.severity,
+                mood: choices.mood,
+                experience: choices.experience,
+            });
+            router.push(`/initiate-chat?${params.toString()}`);
+            return;
+        }
         router.push(`/initiate-chat?scenarioId=${selectedScenario.id}&personaId=${persona.id}`);
     }
 
@@ -150,10 +216,13 @@ export default function ScenarioSetup({ scenarioId }: ScenarioSetupComponentProp
                     <div className="flex flex-col gap-3">
                         {selectedScenario && (
                             <>
+                                {isOneToOne && (
+                                    <OneToOneChoicesPanel value={choices} onChange={handleChoicesChange} />
+                                )}
                                 <ScenarioDescription selectedScenario={selectedScenario} />
                                 <ScenarioObjectives selectedScenario={selectedScenario} />
-                                <PersonaDetailsComponent 
-                                    persona={persona} 
+                                <PersonaDetailsComponent
+                                    persona={persona}
                                     onRegeneratePersona={handleRegeneratePersona}
                                     isRegenerating={isRegeneratingPersona}
                                 />

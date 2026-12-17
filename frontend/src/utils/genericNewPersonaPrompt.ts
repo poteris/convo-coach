@@ -8,7 +8,9 @@ Gender: {{gender}}
 Family Status: {{family_status}}
 UK Party Affiliation: {{uk_party_affiliation}}
 Workplace: {{workplace}}
+Location: {{location}}
 Job: {{job}}
+Issue for this conversation: {{issue}}
 Busyness Level: {{busyness_level}}
 Major issues in their workplace: {{major_issues_in_workplace}}
 Personality traits: {{personality_traits}}
